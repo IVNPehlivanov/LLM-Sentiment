@@ -1,12 +1,13 @@
-#----------------IMPLEMENTATION 2 TESTS----------------#
+# ---------------- IMPLEMENTATION 2 TESTS ---------------- #
 import pytest
+import json
+from pathlib import Path
 
 from src.transformer_absa import ML_ABSA
 from src.base import AspectSentiment
 from src.utils import extract_aspects
 
 
-#Confirms AspectSentiment dataclass stores data correctly
 def test_aspect_sentiment_fields():
     asp = AspectSentiment(aspect="pizza", sentiment="positive", confidence=0.9, text_span=(4, 9))
     assert asp.aspect == "pizza"
@@ -14,33 +15,54 @@ def test_aspect_sentiment_fields():
     assert asp.confidence == 0.9
     assert asp.text_span == (4, 9)
 
-#Ensures extract_aspects() returns list with expected nouns
+
 def test_extract_aspects_spacy_or_fallback():
     text = "The pizza was great but the service was bad."
-    aspects =   extract_aspects(text)
+    aspects = extract_aspects(text)
     assert isinstance(aspects, list)
-    assert "pizza" in aspects or "service" in aspects
+    assert any(a in aspects for a in ["pizza", "service"])
 
-# =============== Transformer Model ===============
+
 @pytest.fixture(scope="session")
 def analyzer():
-    """Load model once per test session."""
     return ML_ABSA()
 
-#Core functional test for ML_ABSA.analyze() structure
+
 def test_analyze_returns_aspectsentiment_objects(analyzer):
-    text = "The pizza was delicious but the service was terrible."
-    results = analyzer.analyze(text)
+    data_path = Path(__file__).parent.parent / "data" / "test_samples.json"
+    with open(data_path, "r", encoding="utf-8") as f:
+        samples = json.load(f)
 
-    assert isinstance(results, list)
-    assert all(isinstance(r, AspectSentiment) for r in results)
-    assert all(0.0 <= r.confidence <= 1.0 for r in results)
-    assert all(r.sentiment in ["positive", "negative", "neutral"] for r in results)
+    for text in samples:
+        results = analyzer.analyze(text)
+        assert isinstance(results, list)
+        assert all(isinstance(r, AspectSentiment) for r in results)
+        assert all(r.sentiment in ["positive", "negative", "neutral"] for r in results)
+        assert all(0.0 <= r.confidence <= 1.0 for r in results)
 
-#Ensures output values are valid and typed correctly
+
 def test_confidence_and_sentiment_values(analyzer):
-    text = "The pizza was amazing and the staff were friendly."
-    results = analyzer.analyze(text)
+    data_path = Path(__file__).parent.parent / "data" / "test_samples.json"
+    with open(data_path, "r", encoding="utf-8") as f:
+        samples = json.load(f)
+
+    results = analyzer.analyze(samples[0])
     for r in results:
         assert isinstance(r.confidence, float)
         assert r.sentiment in ["positive", "negative", "neutral"]
+
+
+@pytest.mark.slow
+def test_batch_analysis_on_evaluation_data(analyzer):
+    data_path = Path(__file__).parent.parent / "data" / "evaluation_data.json"
+    if not data_path.exists():
+        pytest.skip("evaluation_data.json not found")
+
+    with open(data_path, "r", encoding="utf-8") as f:
+        samples = json.load(f)
+
+    for text in samples[:5]:
+        results = analyzer.analyze(text)
+        assert isinstance(results, list)
+        assert all(isinstance(r, AspectSentiment) for r in results)
+        assert all(0.0 <= r.confidence <= 1.0 for r in results)

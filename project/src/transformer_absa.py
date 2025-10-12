@@ -29,19 +29,15 @@ class ML_ABSA(ABSAAnalyzer):
         results = []
 
         for aspect in aspects:
-            # Try pipeline with text-pair support
             try:
                 preds = self.pipeline(text, aspect)
             except TypeError:
-                # fallback: single string format
                 input_str = f"[ASPECT] {aspect} [TEXT] {text}"
                 preds = self.pipeline(input_str)
 
-            # Unwrap nested list format if needed
             if isinstance(preds, list) and isinstance(preds[0], list):
                 preds = preds[0]
 
-            # Sort predictions by confidence
             preds = sorted(preds, key=lambda x: x["score"], reverse=True)
             best = preds[0]
 

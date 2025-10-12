@@ -26,7 +26,6 @@ def extract_aspects(text: str) -> List[str]:
             if len(chunk.text.split()) > 1:
                 aspects.add(chunk.text.lower())
 
-    # --- Fallback / domain keywords ---
     if not aspects:
         common_aspects = [
             "pizza", "service", "food", "staff", "price", "delivery",
