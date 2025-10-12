@@ -1,87 +1,99 @@
 # 🧠 Aspect-Based Sentiment Analysis (ABSA)
-
-### Data & AI 6 – Applied Computer Science  
+**Course:** Data & AI 6 – Applied Computer Science  
 **Deadline:** 28 Oct 2025  
 **Team:** 2 students  
 
 ---
 
-## 3. Implementation 2 - Transformer-Based ABSA
+## 1. Project Overview
+This project focuses on **Aspect-Based Sentiment Analysis (ABSA)**, which identifies aspects (like battery, service, or screen) in a review and determines the sentiment toward each one.  
+Unlike normal sentiment analysis, ABSA works at a more detailed level — for example:
 
-This implementation uses a **pre-trained transformer model** from Hugging Face called  
-`yangheng/deberta-v3-base-absa-v1.1`.
+> “The pizza was delicious but the service was terrible.”  
+> → pizza → positive  
+> → service → negative  
 
-### 🔹 How it works
-- Uses a transformer model fine-tuned for aspect-based sentiment tasks.  
-- The text is processed and candidate aspects are extracted with spaCy + fallback keywords.  
-- Each detected aspect is paired with the text and sent through the transformer to predict sentiment.  
-- The output is standardized as a list of `AspectSentiment` objects.
+The goal of the project is to build three different ABSA implementations:
+1. Lexicon-based (rule-based, spaCy + lexicon)  
+2. Transformer-based (pre-trained ABSA model)  
+3. Local LLM-based (via Ollama)
 
-### 🔹 File location
+All three follow the same interface so they can be easily compared.
+
+---
+
+## 2. Setup and Dependencies
+
+### Setup
+Clone the project and create a virtual environment:
+```bash
+python -m venv .venv
+source .venv/bin/activate   # or .venv\Scripts\activate on Windows
 ```
-src/transformer_absa.py
+
+Then install dependencies:
+```bash
+pip install -r requirements.txt
+python -m spacy download en_core_web_sm
 ```
 
-### 🔹 Code example
+If you get tokenizer errors, install:
+```bash
+pip install sentencepiece protobuf tiktoken
+```
+
+---
+
+## 3. Usage Example (Implementation 2 – Transformer-Based ABSA)
+
+This implementation uses a **pre-trained model** from Hugging Face:  
+`yangheng/deberta-v3-base-absa-v1.1`
+
+It processes the text, extracts potential aspects (with spaCy or fallback keywords), and uses the transformer to predict sentiment for each detected aspect.
+
+**File:** `src/transformer_absa.py`
+
+### Example
 ```python
 from src.transformer_absa import ML_ABSA
 
 analyzer = ML_ABSA()
-text = "The pizza was delicious but the service was terrible."
 
+text = "The pizza was delicious but the service was terrible."
 results = analyzer.analyze(text)
 
 for r in results:
     print(f"{r.aspect} -> {r.sentiment} ({r.confidence:.2f})")
 ```
 
-**Example Output:**
+**Example output:**
 ```
 pizza -> positive (0.97)
 service -> negative (0.98)
 ```
 
-### 🔹 Helper functions
-
-Defined in `src/utils.py`:
-
+**Helper functions (in `src/utils.py`):**
 ```python
 extract_aspects(text)        # finds aspect terms (using spaCy + fallback)
 find_aspect_span(text, aspect)  # returns (start, end) position in text
 ```
 
-These helpers make the system adaptable for other domains (e.g. hotel or product reviews).
-
-### 🔹 Exploration
-
-We tested our implementation with the file:
-
-```
-data/test_samples.json
-```
-
-and visualized the results in:
-
-```
-notebooks/exploration.ipynb
-```
-
-After improving `extract_aspects`, the model correctly identifies aspects like `battery`, `camera`, `room`, and `wifi` in addition to the usual ones (`pizza`, `service`, etc.).
+These make the system easier to adapt to other domains like product or hotel reviews.
 
 ---
 
-## 4. Unified API
+## 4. API Documentation
 
-All implementations inherit from the same base interface.
+All implementations use the same interface defined in `src/base.py`.
 
-**Base Interface (`src/base.py`):**
+### Base Interface
 ```python
 class ABSAAnalyzer:
     def analyze(self, text: str) -> List[AspectSentiment]:
         '''Extract aspect-sentiment pairs.'''
 ```
 
-**Data Class:**
+### Data Class
 ```python
 @dataclass
 class AspectSentiment:
@@ -91,59 +103,89 @@ class AspectSentiment:
     text_span: tuple     # (start, end)
 ```
 
-This ensures every implementation can be called the same way.
+This structure makes it easy to switch between implementations during testing and comparison.
 
 ---
 
-## 5. Testing
+## 5. Design Decisions (Implementation 2)
 
-Unit tests are located in:
-```
-tests/test_absa.py
-```
+| Decision | Reason |
+|-----------|--------|
+| Transformer model (`yangheng/deberta-v3-base-absa-v1.1`) | Already fine-tuned for ABSA tasks |
+| Unified API | Keeps all models interchangeable |
+| spaCy + keyword fallback | Improves aspect detection across different types of reviews |
+| Slow tokenizer (`use_fast=False`) | Fixes Windows compatibility issues |
+| Modular `utils.py` | Allows helper functions to be shared by all implementations |
+| Unit tests | Ensure consistent output and data integrity |
+
+---
+
+## 6. Testing
+
+All tests for this implementation are in `tests/test_absa.py`.
 
 To run them:
 ```bash
 pytest -v
 ```
 
-**Tests cover:**
-- Base data structure (`AspectSentiment`)
-- Helper functions (`extract_aspects`, `find_aspect_span`)
-- Transformer model outputs and structure
-- Integration test with all samples in `data/test_samples.json`
+Tests include:
+- Dataclass field checks  
+- Aspect extraction  
+- Transformer model output structure  
+- Integration tests with `test_samples.json` and `evaluation_data.json`
 
-**Example terminal output:**
+**Example result:**
 ```
-collected 6 items
+collected 5 items
 tests/test_absa.py::test_aspect_sentiment_fields PASSED
 tests/test_absa.py::test_extract_aspects_spacy_or_fallback PASSED
-tests/test_absa.py::test_find_aspect_span_positions PASSED
 tests/test_absa.py::test_analyze_returns_aspectsentiment_objects PASSED
 tests/test_absa.py::test_confidence_and_sentiment_values PASSED
-tests/test_absa.py::test_batch_analysis_on_test_samples PASSED
+tests/test_absa.py::test_batch_analysis_on_evaluation_data PASSED
 ```
 
----
-
-## 6. Design Decisions (Implementation 2)
-
-| Decision | Reason |
-|-----------|--------|
-| **Transformer model (`yangheng/deberta-v3-base-absa-v1.1`)** | Pre-trained specifically for ABSA, no retraining needed |
-| **Unified API** | Keeps all implementations interchangeable |
-| **spaCy + keyword fallback** | More reliable aspect detection across domains |
-| **Slow tokenizer (`use_fast=False`)** | Fixes compatibility issues with Windows and tiktoken |
-| **Modular `utils.py`** | Allows reuse of shared functions across all implementations |
-| **Unit tests** | Ensure the code stays consistent and outputs are correct |
+✅ 5/5 tests passed successfully.
 
 ---
 
-## 7. Next Steps
+## 7. Exploration and Evaluation
 
-- Finish **Implementation 1** (Lexicon-Based spaCy + VADER)  
-- Implement **Implementation 3** (LLM-Based using Ollama)  
-- Compare all three in `notebooks/comparison.ipynb`  
-- Add performance and accuracy results to the final report  
+Data for testing and evaluation is stored in:
+- `data/test_samples.json` → basic functional tests  
+- `data/evaluation_data.json` → realistic reviews (Amazon-style)
+
+Notebook used:
+- `notebooks/exploration.ipynb`
+
+It runs the transformer model on real reviews and outputs:
+- Extracted aspect–sentiment pairs  
+- Confidence histogram  
+- Sentiment distribution bar chart  
+- Average inference time per text  
+
+This helps visualize model behavior and performance.
+
+---
+
+## 8. Code Implementation / AI Tools Usage
+
+Some parts of the implementation were written with the help of **ChatGPT (OpenAI GPT-5)** for:
+- Structuring the project folder and base classes  
+- Writing the first version of `ML_ABSA` (Transformer implementation)  
+- Creating helper functions in `src/utils.py`  
+- Generating and organizing unit tests with `pytest`  
+- Building the exploration notebook structure  
+
+All code was reviewed and tested manually after generation to ensure correctness and understanding.  
+This collaboration is acknowledged here to avoid plagiarism concerns.
+
+---
+
+## 9. Next Steps
+- Add Implementation 1 (Lexicon-based ABSA using spaCy + VADER)  
+- Add Implementation 3 (LLM-based ABSA using Ollama)  
+- Compare all three approaches in `notebooks/comparison.ipynb`  
+- Add quantitative metrics (accuracy, speed) to the final report  
 
 ---
