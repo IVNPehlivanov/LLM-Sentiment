@@ -14,9 +14,9 @@ Unlike normal sentiment analysis, ABSA works at a more detailed level — for ex
 > → service → negative  
 
 The goal of the project is to build three different ABSA implementations:
-1. Lexicon-based (rule-based, spaCy + lexicon)  
-2. Transformer-based (pre-trained ABSA model)  
-3. Local LLM-based (via Ollama)
+1. **Lexicon-based (rule-based, spaCy + VADER)**  
+2. **Transformer-based (pre-trained ABSA model)**  
+3. **Local LLM-based (via Ollama)**  
 
 All three follow the same interface so they can be easily compared.
 
@@ -44,16 +44,56 @@ pip install sentencepiece protobuf tiktoken
 
 ---
 
-## 3. Usage Example (Implementation 2 – Transformer-Based ABSA)
+## 3. Usage Examples
+
+### Implementation 1 – Lexicon-Based ABSA (spaCy + VADER)
+
+**File:** `src/lexicon_absa.py`  
+
+This rule-based pipeline first extracts aspects using spaCy dependency patterns, then links nearby opinion words scored by **VADER**.  
+It handles **negations**, **intensifiers**, and domain-specific verbs like *“dropping”* or *“crashing.”*
+
+#### Example
+```python
+from src.lexicon_absa import LexiconABSA
+
+analyzer = LexiconABSA()
+
+texts = [
+  "The pizza was delicious but the service was terrible.",
+  "The wifi kept dropping all night."
+]
+
+for t in texts:
+  for r in analyzer.analyze(t):
+    print(f"{r.aspect} -> {r.sentiment} ({r.confidence:.2f})")
+```
+
+#### Example Output
+```
+pizza -> positive (0.63)
+service -> negative (0.70)
+wifi -> negative (0.68)
+```
+
+**Key Features**
+- spaCy noun-chunk & dependency parsing for aspect extraction  
+- VADER lexicon for sentiment scoring (+ custom patch for “dropping,” “buggy,” etc.)  
+- Negation and intensifier handling  
+- Fallback lexicon scan for verbs missed by dependency rules  
+
+---
+
+### Implementation 2 – Transformer-Based ABSA
+
+**File:** `src/transformer_absa.py`  
 
 This implementation uses a **pre-trained model** from Hugging Face:  
-`yangheng/deberta-v3-base-absa-v1.1`
+`yangheng/deberta-v3-base-absa-v1.1`  
 
-It processes the text, extracts potential aspects (with spaCy or fallback keywords), and uses the transformer to predict sentiment for each detected aspect.
+It processes text, extracts potential aspects, and predicts sentiment for each detected aspect.
 
-**File:** `src/transformer_absa.py`
-
-### Example
+#### Example
 ```python
 from src.transformer_absa import ML_ABSA
 
@@ -66,23 +106,21 @@ for r in results:
     print(f"{r.aspect} -> {r.sentiment} ({r.confidence:.2f})")
 ```
 
-**Example output:**
+#### Example Output
 ```
 pizza -> positive (0.97)
 service -> negative (0.98)
 ```
 
-**Helper functions (in `src/utils.py`):**
+**Helper Functions (in `src/utils.py`):**
 ```python
-extract_aspects(text)        # finds aspect terms (using spaCy + fallback)
-find_aspect_span(text, aspect)  # returns (start, end) position in text
+extract_aspects(text)          # Finds aspect terms using spaCy + fallback keywords
+find_aspect_span(text, aspect) # Returns (start, end) position in text
 ```
-
-These make the system easier to adapt to other domains like product or hotel reviews.
 
 ---
 
-## 4. API Documentation
+## 4. Unified API Documentation
 
 All implementations use the same interface defined in `src/base.py`.
 
@@ -103,49 +141,69 @@ class AspectSentiment:
     text_span: tuple     # (start, end)
 ```
 
-This structure makes it easy to switch between implementations during testing and comparison.
+This unified structure allows all implementations to be used interchangeably during testing and comparison.
 
 ---
 
-## 5. Design Decisions (Implementation 2)
+## 5. Design Decisions
 
-| Decision | Reason |
-|-----------|--------|
-| Transformer model (`yangheng/deberta-v3-base-absa-v1.1`) | Already fine-tuned for ABSA tasks |
-| Unified API | Keeps all models interchangeable |
-| spaCy + keyword fallback | Improves aspect detection across different types of reviews |
+### Implementation 1 (Lexicon-Based)
+| Design Choice | Reason |
+|----------------|--------|
+| spaCy noun-chunks + dependency rules | High precision aspect extraction in short reviews |
+| VADER lexicon + custom patch | Robust sentiment scoring for common failure cases (“dropping”, “buggy”, etc.) |
+| Negation & intensifier handling | Captures realistic phrasing (“not helpful”, “very good”) |
+| xcomp rule and proximity fallback | Handles cases like “wifi kept dropping” and “app started crashing” |
+| Confidence = |mean sentiment| | Simple and interpretable scoring |
+
+### Implementation 2 (Transformer-Based)
+| Design Choice | Reason |
+|----------------|--------|
+| DeBERTa v3 ABSA model | Already fine-tuned for ABSA tasks |
+| Unified API | Allows drop-in replacement for comparisons |
+| spaCy + keyword fallback | Improves aspect coverage |
 | Slow tokenizer (`use_fast=False`) | Fixes Windows compatibility issues |
-| Modular `utils.py` | Allows helper functions to be shared by all implementations |
+| Modular `utils.py` | Shared helper functions across implementations |
 | Unit tests | Ensure consistent output and data integrity |
 
 ---
 
 ## 6. Testing
 
-All tests for this implementation are in `tests/test_absa.py`.
-
-To run them:
+All tests are located in the `tests/` folder and can be executed using:
 ```bash
 pytest -v
 ```
 
-Tests include:
-- Dataclass field checks  
-- Aspect extraction  
-- Transformer model output structure  
-- Integration tests with `test_samples.json` and `evaluation_data.json`
+### Implementation 1 Tests (`tests/test_lexicon_absa.py`)
+- Dataclass field validation  
+- Aspect detection in mixed sentiment sentences  
+- Negation and intensifier handling  
+- Custom lexicon words (e.g., “dropping”)  
+- Batch testing with `data/test_samples.json`  
 
-**Example result:**
+### Implementation 2 Tests (`tests/test_absa.py`)
+- Dataclass structure checks  
+- Aspect extraction verification  
+- Transformer model inference tests  
+- Confidence and sentiment range assertions  
+- Integration with evaluation dataset  
+
+#### Example Test Run
 ```
-collected 5 items
+collected 10 items
 tests/test_absa.py::test_aspect_sentiment_fields PASSED
 tests/test_absa.py::test_extract_aspects_spacy_or_fallback PASSED
 tests/test_absa.py::test_analyze_returns_aspectsentiment_objects PASSED
 tests/test_absa.py::test_confidence_and_sentiment_values PASSED
 tests/test_absa.py::test_batch_analysis_on_evaluation_data PASSED
+tests/test_lexicon_absa.py::test_analyze_returns_valid_objects PASSED
+tests/test_lexicon_absa.py::test_detects_multiple_aspects PASSED
+tests/test_lexicon_absa.py::test_handles_intensifiers_and_negation PASSED
+tests/test_lexicon_absa.py::test_dropping_word_in_custom_lexicon_is_negative PASSED
+tests/test_lexicon_absa.py::test_batch_analysis_on_test_data PASSED
 ```
-
-✅ 5/5 tests passed successfully.
+✅ 10/10 tests passed successfully.
 
 ---
 
@@ -153,39 +211,47 @@ tests/test_absa.py::test_batch_analysis_on_evaluation_data PASSED
 
 Data for testing and evaluation is stored in:
 - `data/test_samples.json` → basic functional tests  
-- `data/evaluation_data.json` → realistic reviews (Amazon-style)
+- `data/evaluation_data.json` → realistic multi-aspect reviews  
 
 Notebook used:
 - `notebooks/exploration.ipynb`
 
-It runs the transformer model on real reviews and outputs:
+The notebook visualizes:
 - Extracted aspect–sentiment pairs  
-- Confidence histogram  
-- Sentiment distribution bar chart  
-- Average inference time per text  
-
-This helps visualize model behavior and performance.
+- Confidence distribution  
+- Sentiment class frequencies  
+- Inference speed comparisons  
 
 ---
 
-## 8. Code Implementation / AI Tools Usage
+## 8. AI Tools and Collaboration
 
-Some parts of the implementation were written with the help of **ChatGPT (OpenAI GPT-5)** for:
-- Structuring the project folder and base classes  
-- Writing the first version of `ML_ABSA` (Transformer implementation)  
-- Creating helper functions in `src/utils.py`  
-- Generating and organizing unit tests with `pytest`  
-- Building the exploration notebook structure  
+Some components were developed with the help of **ChatGPT (OpenAI GPT-5)** for:
+- Structuring project folders and base classes  
+- Drafting the first versions of `LexiconABSA` and `ML_ABSA`  
+- Writing helper utilities and unit tests  
+- Creating README and documentation templates  
 
-All code was reviewed and tested manually after generation to ensure correctness and understanding.  
-This collaboration is acknowledged here to avoid plagiarism concerns.
+All code was manually verified, refined, and tested by the team to ensure full understanding and correctness.  
+This contribution is acknowledged here to maintain academic transparency.
 
 ---
 
 ## 9. Next Steps
-- Add Implementation 1 (Lexicon-based ABSA using spaCy + VADER)  
-- Add Implementation 3 (LLM-based ABSA using Ollama)  
-- Compare all three approaches in `notebooks/comparison.ipynb`  
-- Add quantitative metrics (accuracy, speed) to the final report  
+
+- Add **Implementation 3 (LLM-based ABSA)** using Ollama  
+- Extend notebooks for direct comparison of all three approaches  
+- Add quantitative metrics (accuracy, latency)  
+- Include qualitative error analysis in the final report  
+
+---
+
+## ✅ Status Summary
+
+| Implementation | Status | Tests | Description |
+|----------------|:-------:|:------:|-------------|
+| Lexicon-Based (spaCy + VADER) | ✅ Completed | ✅ Passed | Rule-based with negation, intensifiers, and custom lexicon |
+| Transformer-Based (DeBERTa ABSA) | ✅ Completed | ✅ Passed | Pre-trained model from Hugging Face |
+| LLM-Based (Ollama) | ⏳ In Progress | ⏳ Pending | JSON prompt-based ABSA extraction |
 
 ---
