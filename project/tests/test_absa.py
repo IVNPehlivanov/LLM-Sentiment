@@ -157,3 +157,22 @@ def test_batch_analysis_on_test_data(analyzer):
         results = analyzer.analyze(text)
         assert all(isinstance(r, AspectSentiment) for r in results)
         assert all(r.sentiment in ["positive", "negative", "neutral"] for r in results)
+
+
+# ---------------- IMPLEMENTATION 3 TESTS (LLMABSA) ---------------- #
+from src.lim_absa import LLMABSA
+
+def test_llm_absa_interface():
+    """
+    Ensure LLMABSA returns a valid list of AspectSentiment objects.
+    (Requires a local Ollama model to be installed and running.)
+    """
+    analyzer = LLMABSA(model="tinydolphin")
+    text = "The pizza was amazing but the service was slow."
+    results = analyzer.analyze(text)
+
+    assert isinstance(results, list)
+    assert all(isinstance(r, AspectSentiment) for r in results)
+    for r in results:
+        assert r.sentiment in ["positive", "negative", "neutral"]
+        assert 0.0 <= r.confidence <= 1.0
