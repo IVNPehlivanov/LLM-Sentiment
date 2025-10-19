@@ -4,7 +4,7 @@ import subprocess
 from .base import ABSAAnalyzer, AspectSentiment
 
 
-class LLMABSA(ABSAAnalyzer):
+class LLM_ABSA(ABSAAnalyzer):
 
     def __init__(self, model: str = "llama3") -> None:
         """
