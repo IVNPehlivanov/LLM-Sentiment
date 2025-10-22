@@ -3,6 +3,9 @@ import pytest
 import json
 from pathlib import Path
 import sys, os
+
+from project.src.lim_absa import LLM_ABSA
+
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from src.transformer_absa import ML_ABSA
 from src.base import AspectSentiment
@@ -160,14 +163,14 @@ def test_batch_analysis_on_test_data(analyzer):
 
 
 # ---------------- IMPLEMENTATION 3 TESTS (LLMABSA) ---------------- #
-from src.lim_absa import LLMABSA
+from project.src.lim_absa import LLM_ABSA
 
 def test_llm_absa_interface():
     """
     Ensure LLMABSA returns a valid list of AspectSentiment objects.
     (Requires a local Ollama model to be installed and running.)
     """
-    analyzer = LLMABSA(model="tinydolphin")
+    analyzer = LLM_ABSA(model="tinydolphin")
     text = "The pizza was amazing but the service was slow."
     results = analyzer.analyze(text)
 
