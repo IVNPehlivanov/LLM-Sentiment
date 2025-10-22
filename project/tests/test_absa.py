@@ -2,14 +2,13 @@
 import pytest
 import json
 from pathlib import Path
-import sys, os
 
-from project.src.lim_absa import LLM_ABSA
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from src.transformer_absa import ML_ABSA
-from src.base import AspectSentiment
-from src.utils import extract_aspects
+from project.src.llm_absa import LLM_ABSA
+from project.src.transformer_absa import ML_ABSA
+from project.src.base import AspectSentiment
+from project.src.utils import extract_aspects
+from project.src.lexicon_absa import LexiconABSA
 
 
 def test_aspect_sentiment_fields():
@@ -75,7 +74,7 @@ def test_batch_analysis_on_evaluation_data(analyzer):
 
 # ---------------- IMPLEMENTATION 1 TESTS ---------------- #
 
-from src.lexicon_absa import LexiconABSA
+
 
 
 # ---- Basic DataClass Tests ---- #
@@ -163,14 +162,10 @@ def test_batch_analysis_on_test_data(analyzer):
 
 
 # ---------------- IMPLEMENTATION 3 TESTS (LLMABSA) ---------------- #
-from project.src.lim_absa import LLM_ABSA
 
 def test_llm_absa_interface():
-    """
-    Ensure LLMABSA returns a valid list of AspectSentiment objects.
-    (Requires a local Ollama model to be installed and running.)
-    """
-    analyzer = LLM_ABSA(model="tinydolphin")
+
+    analyzer = LLM_ABSA(model="mistral")
     text = "The pizza was amazing but the service was slow."
     results = analyzer.analyze(text)
 
@@ -179,3 +174,4 @@ def test_llm_absa_interface():
     for r in results:
         assert r.sentiment in ["positive", "negative", "neutral"]
         assert 0.0 <= r.confidence <= 1.0
+
