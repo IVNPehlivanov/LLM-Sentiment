@@ -230,11 +230,7 @@ Some components were developed with the help of **ChatGPT (OpenAI GPT-5)** for:
 - Structuring project folders and base classes  
 - Drafting the first versions of `LexiconABSA` and `ML_ABSA`  
 - Writing helper utilities and unit tests  
-- Creating README and documentation templates  
-
-All code was manually verified, refined, and tested by the team to ensure full understanding and correctness.  
-This contribution is acknowledged here to maintain academic transparency.
-
+- Creating README and documentation templates
 ---
 
 ## 9. Next Steps
