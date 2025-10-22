@@ -1,4 +1,4 @@
-#----------------IMPLEMENTATION 2 HELPER FUNCTIONS----------------#
+
 from typing import List, Optional, Tuple
 import re
 
@@ -11,28 +11,22 @@ except Exception:
 
 def extract_aspects(text: str) -> List[str]:
     """
-    Extract candidate aspect terms dynamically using spaCy nouns
-    and fall back to a keyword-based list if spaCy is unavailable.
+    Automatically extract aspect terms using spaCy noun phrases.
+    Adapts to any domain
     """
     aspects = set()
 
-    # --- spaCy-based noun extraction ---
     if _nlp:
         doc = _nlp(text)
+        for chunk in doc.noun_chunks:
+            noun_phrase = chunk.text.lower().strip()
+            aspects.add(noun_phrase)
         for token in doc:
             if token.pos_ in ("NOUN", "PROPN"):
-                aspects.add(token.text.lower())
-        for chunk in doc.noun_chunks:
-            if len(chunk.text.split()) > 1:
-                aspects.add(chunk.text.lower())
-
-    if not aspects:
-        common_aspects = [
-            "pizza", "service", "food", "staff", "price", "delivery",
-            "quality", "battery", "camera", "room", "wifi", "experience", "support"
-        ]
+                aspects.add(token.lemma_.lower())
+    else:
         tokens = re.findall(r"\b\w+\b", text.lower())
-        aspects.update(a for a in common_aspects if a in tokens)
+        aspects.update(tokens)
 
     return list(aspects)
 

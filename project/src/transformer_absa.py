@@ -1,4 +1,3 @@
-
 from typing import List
 from transformers import AutoTokenizer, AutoModelForSequenceClassification, pipeline
 from .base import ABSAAnalyzer, AspectSentiment
@@ -6,6 +5,11 @@ from .utils import extract_aspects, find_aspect_span
 import torch
 
 class ML_ABSA(ABSAAnalyzer):
+    """
+    Transformer-based Aspect-Based Sentiment Analysis (ABSA) implementation
+    using a pre-trained model from Hugging Face.
+    """
+
     def __init__(self, model_name: str = "yangheng/deberta-v3-base-absa-v1.1"):
         print(f"[ML_ABSA] Loading pre-trained model: {model_name}")
         self.model_name = model_name
@@ -23,9 +27,10 @@ class ML_ABSA(ABSAAnalyzer):
 
     def analyze(self, text: str) -> List[AspectSentiment]:
         """
-        Analyze text and extract aspect–sentiment pairs.
+        Analyze text and extract aspect–sentiment pairs dynamically.
         """
         aspects = extract_aspects(text)
+
         results = []
 
         for aspect in aspects:
