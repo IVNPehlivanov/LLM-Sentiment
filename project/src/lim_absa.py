@@ -7,15 +7,8 @@ from .base import ABSAAnalyzer, AspectSentiment
 class LLM_ABSA(ABSAAnalyzer):
 
     def __init__(self, model: str = "llama3") -> None:
-        """
-        Args:
-            model: Name of the local Ollama model (e.g., 'llama3', 'mistral', etc.)
-        """
         self.model = model
 
-    # -------------------------------------------------------------------------
-    # Prompt construction
-    # -------------------------------------------------------------------------
     def _build_prompt(self, text: str) -> str:
         return f"""
 You are an advanced Aspect-Based Sentiment Analysis (ABSA) system.
@@ -35,9 +28,6 @@ Text:
 {text}
 """
 
-    # -------------------------------------------------------------------------
-    # Ollama API call
-    # -------------------------------------------------------------------------
     def _query_ollama(self, prompt: str) -> str:
         """
         Runs a local Ollama model and returns the raw text output.
@@ -54,9 +44,6 @@ Text:
             print("⚠️ Ollama call failed:", e)
             return "[]"
 
-    # -------------------------------------------------------------------------
-    # Parsing & analysis
-    # -------------------------------------------------------------------------
     def _parse_output(self, output: str):
         """
         Extract JSON array from the LLM output safely.
@@ -70,9 +57,6 @@ Text:
         except Exception:
             return []
 
-    # -------------------------------------------------------------------------
-    # Main interface method
-    # -------------------------------------------------------------------------
     def analyze(self, text: str) -> List[AspectSentiment]:
         """
         Perform aspect-based sentiment analysis using an LLM.
